@@ -23,9 +23,33 @@ This is the first playable build. What works right now:
 - **Desktop testing fallback** — WASD / arrow keys move the player, and mouse
   input emulates touch so the joystick works without a touchscreen.
 
-Later stages (zombies, shooting, waves, weapons, bosses, menus, shop, save
-system, polish, Android optimization, and Google Play + monetization) build on
-top of this foundation.
+## ✅ Stage 2 — Zombie spawning + AI + player health
+
+Built on top of Stage 1:
+
+- **Chasing zombies** (`CharacterBody2D`) that acquire the player, walk toward
+  them, and **bite on contact** using an attack cooldown. Stats (speed, health,
+  damage, rewards) are exported so later stages spin up fast/tank/special
+  variants from the same script.
+- **Object pooling** — a reusable `ObjectPool` recycles zombie instances
+  (prewarmed) instead of instantiating/freeing during waves, which keeps the
+  framerate steady on low/mid-range Android hardware. The same pool drives
+  projectiles in Stage 3.
+- **Ring spawner** that drops zombies just off-screen around the player at a
+  steady interval, capped to a max live count and clamped inside the arena.
+- **Player survival model** — health + armor (armor soaks half of each hit
+  until it depletes), brief post-hit invulnerability with a blink, and a death
+  signal.
+- **HUD stat bars** (reusable `StatBar`) for health and armor, plus a
+  **death overlay** with a **RETRY** button that pauses and reloads the run.
+- **Collision layers** wired: player (1), walls (2), zombies (4).
+
+`take_damage()` already exists on the zombie, so Stage 3's shooting plugs
+straight in.
+
+Later stages (shooting, waves, weapons, bosses, menus, shop, save system,
+polish, Android optimization, and Google Play + monetization) build on top of
+this foundation.
 
 ---
 
@@ -58,21 +82,30 @@ zombie-outbreak/
 ├── icon.svg                   # Placeholder app icon
 ├── assets/
 │   ├── sprites/
-│   │   └── player.svg         # Placeholder top-down survivor
+│   │   ├── player.svg         # Placeholder top-down survivor
+│   │   └── zombie.svg         # Placeholder top-down zombie
 │   └── ui/
 │       ├── joystick_base.svg  # Joystick outer ring
 │       └── joystick_knob.svg  # Joystick thumb knob
 ├── scenes/
-│   ├── main/Main.tscn         # Play scene root (world + player + HUD)
+│   ├── main/Main.tscn         # Play scene root (world + player + spawner + HUD)
 │   ├── player/Player.tscn     # Player body, sprite, collision, camera
+│   ├── enemies/Zombie.tscn    # Pooled zombie
 │   └── ui/
 │       ├── VirtualJoystick.tscn
-│       └── HUD.tscn           # Screen-space overlay (holds the joystick)
+│       ├── StatBar.tscn       # Reusable labelled progress bar
+│       └── HUD.tscn           # Overlay: joystick, stat bars, death overlay
 └── scripts/
-    ├── player/player.gd       # Movement + facing
-    ├── ui/virtual_joystick.gd # Reusable touch joystick (signals out)
+    ├── player/player.gd       # Movement + facing + health/armor
+    ├── enemies/zombie.gd      # Chase + bite AI, poolable
+    ├── systems/
+    │   ├── object_pool.gd     # Generic activate()/deactivate() pool
+    │   └── zombie_spawner.gd  # Off-screen ring spawner
+    ├── ui/
+    │   ├── virtual_joystick.gd
+    │   └── stat_bar.gd
     └── world/
-        ├── main.gd            # Wires HUD → player, camera → ground
+        ├── main.gd            # Wires HUD ↔ player, camera → ground, death/retry
         └── ground.gd          # Procedural grid floor renderer
 ```
 
@@ -82,14 +115,18 @@ zombie-outbreak/
 Main (Node2D, main.gd)
 ├── Ground (Node2D, ground.gd)      # procedural floor, z_index -100
 ├── ArenaBorder (Line2D)            # visible arena edge
-├── Walls (StaticBody2D)            # 4 boundary colliders
+├── Walls (StaticBody2D, layer 2)   # 4 boundary colliders
 │   ├── Top / Bottom / Left / Right (CollisionShape2D)
+├── ZombiePool (Node, object_pool.gd)   # prewarmed pooled zombies
+├── ZombieSpawner (Node2D, zombie_spawner.gd)
 ├── Player (Player.tscn instance)
 │   ├── Sprite (Sprite2D)
 │   ├── Collision (CollisionShape2D)
 │   └── Camera2D (smoothed follow)
 └── HUD (HUD.tscn instance, CanvasLayer)
-    └── MoveJoystick (VirtualJoystick, left half of screen)
+    ├── TopBars → HealthBar, ArmorBar (StatBar)
+    ├── MoveJoystick (VirtualJoystick, left half of screen)
+    └── DeathOverlay → Title, RetryButton
 ```
 
 ---
@@ -111,7 +148,7 @@ Main (Node2D, main.gd)
 | Stage | Focus |
 |------:|-------|
 | **1** | ✅ Player movement + joystick + camera + map |
-| 2 | Zombie spawning + AI + player health |
+| **2** | ✅ Zombie spawning + AI + player health |
 | 3 | Shooting + bullets + hit detection + zombie death |
 | 4 | Waves + score + coins + XP |
 | 5 | Weapons + reload + upgrades |
