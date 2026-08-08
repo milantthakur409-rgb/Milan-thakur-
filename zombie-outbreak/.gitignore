@@ -1,0 +1,13 @@
+# Godot 4 — generated files (safe to regenerate on open)
+.godot/
+.import/
+export.cfg
+export_presets.cfg
+
+# Godot exports / builds
+build/
+*.tmp
+
+# OS junk
+.DS_Store
+Thumbs.db
