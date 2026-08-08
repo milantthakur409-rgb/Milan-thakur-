@@ -1,0 +1,17 @@
+# Never commit real secrets or local overrides
+config/config.local.php
+*.local.php
+.env
+
+# Uploaded media (keep the folders, ignore contents)
+uploads/products/*
+uploads/gallery/*
+uploads/banners/*
+!uploads/products/.gitkeep
+!uploads/gallery/.gitkeep
+!uploads/banners/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
